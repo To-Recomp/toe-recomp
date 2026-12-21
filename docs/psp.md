@@ -30,8 +30,12 @@ Other options: `--frames N`, `--shot PREFIX`, `--shot-every N:PREFIX`, `--press 
 
 ## Status
 
-See the PR descriptions; the reports in this file only state what was observed:
+Headless runs on the user's UMD image (EU, v2.02), pictures read from the screenshots the runner writes:
 
-- Boots, creates its threads, loads its movie table (`sceIoGetstat` returns each file's first sector in `st_private[0]`, which the game uses to read by logical block).
-- Software GE, kernel (threads, semaphores, event flags, vblank), IO, display, controller: implemented. Savedata and message dialogs: answered at once.
-- Not implemented: sceMpeg/sceAtrac3plus/sceSasCore (answer with errors or 0), audio output, SDL window.
+| Reached | Not tested |
+|---|---|
+| "Produced by NAMCO", title screen, New Game, first scenes with English dialogue (cross confirms), background music decoded through sceAtrac3plus, sound effects through sceSasCore, savedata/message dialogs answered | opening movie and cutscenes (sceMpeg), battles, menus, save/load, the SDL window with a real display and sound card, other regions |
+
+- `sceIoGetstat` returns the first sector of each disc file in `st_private[0]` (the game reads by logical block).
+- Software GE; ATRAC3plus and H.264/PSMF decoders written for this project (ATRAC3plus matches FFmpeg on all 110 `.at3` files, H.264 matches FFmpeg on all 18 movies).
+- The SDL front end builds with `-DPS2RT_FETCH_SDL=ON` and starts with SDL's dummy video/audio drivers; no real window, controller or sound device was tried here.
