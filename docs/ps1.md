@@ -19,7 +19,7 @@ ps2-analyze bios "<disc>.cue#SLPS_030.50"
 
 - Within a release every disc gives identical figures: the program is the same, only the disc number differs. Not compared byte for byte.
 - The unreached part is data (the format does not separate text from data) plus code only a table reaches; 44 `jr` through a register are unresolved (the `jr t2` of the BIOS stubs are among them) and need a decision at code generation.
-- 39 BIOS call stubs (`A0`/`B0`/`C0` + function number) are in the executable; the HLE surface the runtime must provide starts there.
+- 39 BIOS call stubs (counted on the Japanese disc 1) (`A0`/`B0`/`C0` + function number) are in the executable; the HLE surface the runtime must provide starts there.
 
 ## Overlays
 
