@@ -29,4 +29,4 @@ The NSPs are PFS0 containers with a ticket, a certificate and NCAs (base: 5.2 Gi
 
 ## Status
 
-PS1: loader and function discovery done (`docs/ps1.md`). Everything else: no code generator, no runtime, no `prepare` step. Nothing has been run on any release.
+PS1: boots to the first field map (JP and US), see `docs/ps1.md`. PSP: see `docs/psp.md`. Switch Remastered: identification only.
