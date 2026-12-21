@@ -1,0 +1,24 @@
+# Per-release facts of the PlayStation releases, read by the tools (ps2-analyze overlay --base, the future prepare step).
+# Everything here was measured on the owner's discs with `ps2-analyze` (ps2recomp); nothing is copied from game data.
+# `overlay_base` is the address the overlays of FIELD/, SG/ and DAT/N.BIN are loaded at: the value the most `jal` targets agree on.
+
+format = 1
+
+[[release]]
+id = "ps1-jp"
+executables = ["SLPS_030.50", "SLPS_030.51", "SLPS_030.52"]          # disc 1..3; Premium Box: SLPS_030.45, .46, .47
+overlay_base = 0x8011e390
+
+[[release]]
+id = "ps1-us"
+executables = ["SLUS_013.55", "SLUS_013.67", "SLUS_013.68"]
+overlay_base = 0x80112cc8
+
+[[release]]
+id = "ps1-jp-demo"
+executables = ["SLPM_805.86"]
+overlay_base = 0x8011d908                                             # from FIELD/BASE.BIN only
+
+# Overlay files (code), the same names on every release: FIELD/{BASE,CAVE,CELE,EV03,EV05,EV10,EV16,EV18,INFE,ORVS,RACE,SEAC,SEAI}.BIN,
+# SG/{CRB,DANCE,RAFTING,SEA_WAR,SUSI,TRAIN_1,TRAIN_2,WIS}.BIN, DAT/N.BIN.
+# Data, not code: DAT/{AS,D,EP,FC,I,IB,IN,MB,SM,ST,WM}.BIN, the *.D archives, XA/*.XA, MOVIE/*.STR, 3.DA.

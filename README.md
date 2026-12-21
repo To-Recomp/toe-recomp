@@ -4,7 +4,7 @@ to-recomp/toe-recomp
 
 Static recompilation of Tales of Eternia (PlayStation 2000, PSP 2005, Switch/PC Remastered 2026). One repository, per-platform targets: R3000A, Allegrex, AArch64. The game is prepared once from your own dump, then runs without it. Known dumps and their status: `dumps.toml`. Per-platform findings and the order of work: `docs/platforms.md`. Decisions: `docs/adr/`.
 
-Status: M0, analysis. No recompiler output yet.
+Status: M0, analysis. PlayStation executables and overlays are loaded from the disc and their functions discovered (`docs/ps1.md`); no recompiler output yet.
 
 ## Tools
 
