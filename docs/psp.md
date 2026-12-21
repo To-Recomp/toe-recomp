@@ -30,12 +30,13 @@ Other options: `--frames N`, `--shot PREFIX`, `--shot-every N:PREFIX`, `--press 
 
 ## Status
 
-Headless runs on the user's UMD image (EU, v2.02), pictures read from the screenshots the runner writes:
+Headless runs on the user's UMD image (EU, v2.02), checked on the screenshots and the `--wav` the runner writes:
 
 | Reached | Not tested |
 |---|---|
-| "Produced by NAMCO", title screen, New Game, first scenes with English dialogue (cross confirms), background music decoded through sceAtrac3plus, sound effects through sceSasCore, savedata/message dialogs answered | opening movie and cutscenes (sceMpeg), battles, menus, save/load, the SDL window with a real display and sound card, other regions |
+| "Produced by NAMCO", the opening movie (`op.pmf`, H.264 + ATRAC3plus through sceMpeg), title screen, New Game, first scenes with English dialogue (cross confirms), title music, sound effects through sceSasCore, savedata/message dialogs answered | battles, menus, save/load, other movies, the SDL window with a real display, sound card and controller, other regions |
 
+- Code generator, kernel, GE, VFPU and the interpreter fallback are the shared PSP core of ps2recomp (also used by Tales of Phantasia); this repository only adds `config/psp-eu.cfg` and the game target.
+- The media side comes from ps2recomp too: ATRAC3plus decoder (matches FFmpeg on all 110 `.at3` files), H.264 + PSMF (bit-identical to FFmpeg on all 18 movies), sceAudio/sceAtrac3plus/sceSasCore.
 - `sceIoGetstat` returns the first sector of each disc file in `st_private[0]` (the game reads by logical block).
-- Software GE; ATRAC3plus and H.264/PSMF decoders written for this project (ATRAC3plus matches FFmpeg on all 110 `.at3` files, H.264 matches FFmpeg on all 18 movies).
-- The SDL front end builds with `-DPS2RT_FETCH_SDL=ON` and starts with SDL's dummy video/audio drivers; no real window, controller or sound device was tried here.
+- The SDL front end builds with `-DPS2RT_FETCH_SDL=ON` and ran with SDL's dummy video/audio drivers (40 s, no crash); no real window, sound card or controller was tried.
