@@ -16,7 +16,7 @@ cmake -S "$ps2recomp" -B "$build/tools" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTI
 nice -n 19 cmake --build "$build/tools" -j4 --target psp-gen
 # 2. the code, from the disc
 rm -rf "$out"
-"$build/tools/psp-gen" - "$out" --iso "$iso" --namespace game --stats
+"$build/tools/psp-gen" - "$out" --iso "$iso" --config "$here/config/psp-eu.cfg" --namespace game --stats
 # 3. the game
 cmake -S "$here/psp" -B "$build/game" -DGENERATED_DIR="$out" -DPS2RECOMP_DIR="$ps2recomp" -DCMAKE_BUILD_TYPE=Release
 nice -n 19 cmake --build "$build/game" -j4 --target toe_psp

@@ -25,7 +25,7 @@ The game loads six `PRX` files from the disc (`kmodule/videocodec.prx`, `mpegbas
 ## How it is built
 
 `scripts/prepare-psp.sh <image.iso>` builds `psp-gen` (ps2recomp), writes C++ for every function of `BOOT.BIN` into `generated/psp-eu` (never committed) and builds `toe_psp`.
-`toe_psp --disc <image.iso> --ms-dir <dir>` runs it; `--ms-dir` is the host directory behind `ms0:/` (saves go to `<dir>/PSP/SAVEDATA/<game><slot>/`).
+`toe_psp --disc <image.iso> --ms-root <dir>` runs it; `--ms-dir` is the host directory behind `ms0:/` (saves go to `<dir>/PSP/SAVEDATA/<game><slot>/`).
 Other options: `--frames N`, `--shot PREFIX`, `--shot-every N:PREFIX`, `--press FRAME:BUTTONS:HOLD`. Debug: `PSPRT_TRACE_HLE=1`, `PSPRT_TRACE_IO=1`, and for a build made with `psp-gen --trace-calls`: `PSPRT_TRACE_CALLS=1`.
 
 ## Status
