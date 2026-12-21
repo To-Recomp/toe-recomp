@@ -1,0 +1,188 @@
+# Known dumps for Tales of Eternia. Format 1, same shape as top-recomp/dumps.toml, read by tools/dump_identify.py.
+#
+# kind = "retail"      Original image. Redump-verified where `source = "Redump"`; "unverified" means the owner's
+#                      copy carries Redump-style names but no verification report was kept.
+# kind = "translation" Fan patch applied to a retail image (here: the undub). Listed so the prepare step can
+#                      recognise it; the patch and the base image are never distributed here.
+# kind = "demo"        Promotional disc.
+#
+# PS1 dumps hash the data track (Track 1 .bin); the audio track (Track 2) is identical on every disc.
+# A release is the unit the launcher installs: one platform and one region/edition.
+# status: "planned" (nothing done), "analysis" (header and executable inspected), "alpha" (boots).
+
+format = 1
+
+[[release]]
+id = "ps1-jp"
+platform = "playstation"
+region = "Japan"
+title = "Tales of Eternia"
+status = "analysis"
+cpu = "R3000A"
+discs = 3
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 1)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03050"
+size = 664047216
+sha1 = "01f11aa1349ec408f040318862908499fbf4e30c"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 2)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03051"
+size = 706813632
+sha1 = "e6426e46f96a5f1744e8d04931cb15c6769ff9b0"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 3)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03052"
+size = 702885792
+sha1 = "ac2c5fadef9a6bc9e39a889aa97c31c615bc29a3"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 1) (Premium Box)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03045"
+size = 664047216
+sha1 = "231d89f1787a9b47eb68daae916a8a70b7041689"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 2) (Premium Box)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03046"
+size = 706813632
+sha1 = "e5ac95baeadd644457c027d119e9438837b0b6fd"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Disc 3) (Premium Box)"
+kind = "retail"
+source = "unverified"
+serial = "SLPS-03047"
+size = 702885792
+sha1 = "e6147100b58f0c4a1ac9abc3dab7bc048f30d54d"
+
+# The US PlayStation release is titled "Tales of Destiny II" (the Japanese Destiny 2 is a different game).
+[[release]]
+id = "ps1-us"
+platform = "playstation"
+region = "USA"
+title = "Tales of Destiny II (US title of Tales of Eternia)"
+status = "analysis"
+cpu = "R3000A"
+discs = 3
+
+[[release.dump]]
+name = "Tales of Destiny II (USA) (Disc 1)"
+kind = "retail"
+source = "Redump"
+redump_id = 2710
+serial = "SLUS-01355"
+crc32 = "45216A37"
+size = 527318400
+sha1 = "7d61c18b6d6f5252fdf5217a7e632f1212d582a3"
+
+[[release.dump]]
+name = "Tales of Destiny II (USA) (Disc 2)"
+kind = "retail"
+source = "Redump"
+redump_id = 2711
+serial = "SLUS-01367"
+crc32 = "36BAF199"
+size = 546764736
+sha1 = "32b53e08bcff04aadba349b43e6af97b08cf5caa"
+
+[[release.dump]]
+name = "Tales of Destiny II (USA) (Disc 3)"
+kind = "retail"
+source = "Redump"
+redump_id = 2713
+serial = "SLUS-01368"
+crc32 = "BD3C1560"
+size = 607857936
+sha1 = "e65a3ed3440ce181fa0d81ec901f4e47cd8d3078"
+
+[[release]]
+id = "ps1-jp-demo"
+platform = "playstation"
+region = "Japan"
+title = "Tales of Eternia (preview disc)"
+status = "analysis"
+cpu = "R3000A"
+
+[[release.dump]]
+name = "Tales of Eternia (Japan) (Demo)"
+kind = "demo"
+source = "unverified"
+serial = "SLPM-80586"
+size = 590255568
+sha1 = "50133ab56c5bae35d63e51047ce27bb34a6243e5"
+
+[[release]]
+id = "psp-eu"
+platform = "playstation-portable"
+region = "Europe"
+title = "Tales of Eternia"
+status = "analysis"
+cpu = "Allegrex"
+
+[[release.dump]]
+name = "Tales of Eternia (Europe) (v2.02)"
+kind = "retail"
+source = "Redump"
+redump_id = 3672
+serial = "ULES-00176"
+crc32 = "7099C9D5"
+size = 666894336
+sha1 = "925458f647402cd61a3756123ff2308741135fb7"
+
+[[release.dump]]
+name = "Tales of Eternia (USA) UNDUB"
+kind = "translation"
+source = "patched ULES-00176"
+serial = "ULES-00176"      # keeps the European disc id; EBOOT.BIN is a plain PRX
+size = 706154496
+sha1 = "1cbb32cd63875be486efd2110bf17bdc51d781d5"
+
+# The Japanese PSP release is in the catalog but not in the owner's library: no hash yet. No US PSP retail disc exists; the "USA" image above is a patched European one.
+
+# Tales of Eternia Remastered (2026) is a new port built by the publisher, not the PS1 or PSP program. The owner's
+# NSPs hold encrypted NCAs: listed for identification only (see docs/adr/0001).
+[[release]]
+id = "switch-remastered"
+platform = "nintendo-switch"
+region = "USA-EUR"
+title = "Tales of Eternia Remastered"
+status = "planned"
+cpu = "AArch64"
+
+[[release.dump]]
+name = "Tales of Eternia Remastered [010006E0230AC000][v0][Base]"
+kind = "retail"
+source = "unverified"
+title_id = "010006E0230AC000"
+size = 5578626839
+sha1 = "2ac0eb6ac3e6e5d39490d4296bed6f1e40715ed2"
+
+[[release.dump]]
+name = "Tales of Eternia Remastered [010006E0230AC800][v65536][Up v2.0.0]"
+kind = "retail"
+source = "unverified"
+title_id = "010006E0230AC800"
+size = 257217814
+sha1 = "89e18bae6604abda76e09d8247fb44e52c0abb57"
+
+[[release.dump]]
+name = "Tales of Eternia Remastered [010006E0230AC800][v131072][Up v2.1.0]"
+kind = "retail"
+source = "unverified"
+title_id = "010006E0230AC800"
+size = 719683864
+sha1 = "899b1cf405a0de78c3d165ebad3f7602b7c3efcc"
