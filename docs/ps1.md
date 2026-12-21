@@ -38,3 +38,22 @@ Every overlay of a release resolves to the same base, so they share one address 
 1. Find the file-load routine in the executable (CD read through BIOS or the game's own driver) and confirm which overlay is loaded when.
 2. PS1 code generator: load-delay slots, `lwl/lwr`, GTE (`cop2`), `syscall`/`break`, BIOS `A0/B0/C0` calls as host functions.
 3. Runtime: GPU, SPU, CD-ROM (XA), pad, memory card.
+
+## Status (headless runs on the user's discs)
+
+Built with `scripts/prepare-ps1.sh <jp|us> <disc1.cue> [build-dir]`, run with `toe_ps1 --disc <disc1.cue> --memcard-a <file.mcr>` (add `--no-window --frames N --shot-every N:PREFIX --press FRAME:BUTTON:HOLD` for scripted runs).
+
+| Release | Reached | Not tested |
+|---|---|---|
+| ps1-jp (disc 1) | Namco logo, full opening FMV, title, New Game, intro cutscene, first field map with the character visible (frame 40000) | battles, menus, save/load, disc swap, discs 2/3 |
+| ps1-us "Tales of Destiny II" (disc 1) | same path, English dialogue box on the first scene, first field map | same |
+
+The confirm button is circle on the Japanese release and cross on the US one (the game's own convention).
+No audio was listened to and no window was opened (no SDL here); there is no reference emulator in this workspace to compare frames or timings with.
+
+## Debugging generated code
+
+`ps1-gen --dispatch-calls --trace-blocks` builds a variant in which every call goes through the dispatcher and every block reports its registers.
+With it, `PS1RT_INTERP_RANGE=0xLO-0xHI` runs a range of functions in the interpreter (bisecting a code generator bug by address),
+`PS1RT_FORCE_INTERP=1` runs everything interpreted, and `PS1RT_DIFF_FUNC=0xADDR[,..]` runs each call of the listed functions twice
+(generated code, then interpreter, from the same state) and prints the first diverging store and block registers.
