@@ -27,6 +27,6 @@ The NSPs are PFS0 containers with a ticket, a certificate and NCAs (base: 5.2 Gi
 2. **PSP** (`psp-eu`): Allegrex, PRX relocation, `sce*` NID HLE. Reference: PPSSPP.
 3. **Switch Remastered**: after the others, on decrypted input only.
 
-## Not started
+## Status
 
-Everything after identification: no front end, no runtime, no `prepare` step. Nothing has been run on any release.
+PS1: loader and function discovery done (`docs/ps1.md`). Everything else: no code generator, no runtime, no `prepare` step. Nothing has been run on any release.
