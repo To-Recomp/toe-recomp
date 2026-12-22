@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import match_names as mn  # noqa: E402
+import pytest  # noqa: E402
 
 
 def fn(size=100, strings=(), blobs=(), consts=(), imms=(), calls=(), named=True):
@@ -62,3 +63,17 @@ def test_profile_pairs_a_distinctive_immediate_set():
     sw = {"s": fn(size=400, imms=[0x1234, 0x2345, 0x3456, 0x4567]), "t": fn(size=400, imms=[0x21, 0x22, 0x23, 0x24])}
     out = mn.profile_matches(psp, sw, {})
     assert out["p"][0] == "s" and "other" not in out
+
+
+def test_psx_exe_loads_at_its_header_address(tmp_path):
+    import struct
+    exe = bytearray(0x800 + 64)
+    exe[:8] = b"PS-X EXE"
+    struct.pack_into("<II", exe, 0x18, 0x80010000, 64)
+    exe[0x800:0x800 + 12] = b"\0hello world"
+    (tmp_path / "SLPS_000.00").write_bytes(exe)
+    img = mn.load_psx_image(tmp_path / "SLPS_000.00")
+    assert img.read_cstr(0x80010001) == "hello world"
+    with pytest.raises(SystemExit):
+        (tmp_path / "bad").write_bytes(b"\0" * 0x900)
+        mn.load_psx_image(tmp_path / "bad")
