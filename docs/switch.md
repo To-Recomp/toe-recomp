@@ -10,14 +10,20 @@ Three NSPs (base, update 2.0.0, update 2.1.0): PFS0 containers with a ticket, a 
 - `exefs/main.npdm`: the program's metadata and the services it may open.
 - `romfs/`: the game's assets.
 
-`tools/switch_inspect.py <exefs folder>` checks that input without any other dependency: it decompresses the NSO segments (LZ4 block format, which is compression, not encryption), compares each segment with the SHA-256 in the header, prints the build id and the MOD0 offset, and lists the services of `main.npdm`. An NCA or PFS0 given by mistake is refused with a message. `python3 -m pytest tests` covers it with synthetic files.
+`tools/switch_inspect.py [--symbols] <exefs folder | file>` checks that input without any other dependency: it decompresses the NSO segments (LZ4 block format, which is compression, not encryption), compares each segment with the SHA-256 in the header, prints the build id and the MOD0 offset, and lists the services of `main.npdm`. It reads `.nro` plugins the same way, and `--symbols` lists the symbols a module defines (dynamic symbol table, reached through MOD0). An NCA or PFS0 given by mistake is refused with a message. `python3 -m pytest tests` covers it with synthetic files.
+
+## Producing the plain folders (third-party tools, run by the player)
+
+Seen to work on the three NSPs of the library (retail keys of the player, key generation 22): `nstool` extracts the `exefs`; for the `romfs`, `nstool` 1.9.2 refused this title (hash layer errors, RomFS tables beyond the data layer) while `hactoolnet` from the Ryubing LibHac fork (`git.ryujinx.app/projects/LibHac`, built with .NET 8) read it. The update's RomFS is a patch over the base one and needs the base NCA (`-t nca --titlekey … --basenca … --basetitlekey …`, title keys from the tickets). None of this is in this repository.
+
+## What the title is (read from the plain folders, version 2.1.0)
+
+- Unity (IL2CPP) shell: `exefs/main` is the engine and managed code (`Data/Managed/Metadata/global-metadata.dat`, Unity 2022 format, version 31).
+- The game itself is native: `romfs/Plugins/GameNative.nro`, an AArch64 plugin of 9 MB that keeps its symbols (8,178 defined). About 3,860 are plain C functions with the original game's names (menus, battle, field, events, save data, `gte*` GTE helpers) and the rest is a C++ layer (`Border*`/`internal::*`, a debug UI). It imports only libc/libc++, pthreads and `nn::fs`/`os`/`hid`/`oe`/`account`/`aoc`; nothing graphical or audio. Drawing, sound (CRI ADX2: `.acb`/`.awb`) and movies (`vp9switch/*.pmf.dat`) are done by the Unity side through a small export table (`Ugx*`).
+- Data: `StreamingAssets/Archive/DATA.zarc` (917 MB, custom `ZARC` container, not decoded yet), CRI sound banks named after the PSP ones (`toe_psp_se_bank_*`), and the movies.
+
+See ADR 0002 for what this means for the port.
 
 ## Not started, and why
 
-No code generator, runtime or `prepare` step exists for the Switch, because none can be verified without the program. The open questions the first decrypted `exefs` will answer, in this order:
-
-1. Is `main` a native AArch64 program that carries its own engine (then an AArch64 front end in `ps2recomp`, plus an HLE of the Horizon services listed in `main.npdm`, the `nvdrv`/NVN graphics path and `audout`/`hid`/`fs`) or a managed runtime (Unity IL2CPP / Mono: then the game logic is in `romfs`/`Data` and the port is an engine port, not an instruction-level recompilation)?
-2. Which services does `main.npdm` list: that is the size of the HLE.
-3. How is the graphics API used (NVN directly, or through an engine): that decides whether a GPU command interpreter is needed.
-
-Until a decrypted `exefs` is supplied the catalog entry stays at "identification".
+No code generator, runtime or `prepare` step exists for the Switch. The three questions of the first analysis are answered above (Unity shell around a native AArch64 game plugin; 49 services in `main.npdm`, most of them Unity's; no graphics API on the game side). What is still open is in ADR 0002.

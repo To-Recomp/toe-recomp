@@ -107,3 +107,49 @@ def test_npdm_services():
     assert r["name"] == "Game" and r["title_id"] == "0100123456780000" and r["is_64bit"]
     assert r["main_thread_priority"] == 44 and r["main_thread_core"] == 3 and r["main_thread_stack"] == 0x100000
     assert r["services"] == ["fs:", "hid", "nvdrv:a"]
+
+
+def make_nro(symbols) -> bytes:
+    """An NRO with text/rodata/data at 0x0/0x1000/0x2000: MOD0 at 0x1000, the dynamic section at 0x2000, symbols [(name, value, defined)]."""
+    img = bytearray(0x3000)
+    struct.pack_into("<II", img, 0, 0x14000004, 0x1000)  # branch, MOD0 offset
+    img[0x10:0x14] = b"NRO0"
+    struct.pack_into("<III", img, 0x14, 0, 0x3000, 0)
+    for k in range(3):
+        struct.pack_into("<II", img, 0x20 + 8 * k, 0x1000 * k, 0x1000)
+    struct.pack_into("<I", img, 0x38, 0x4000)
+    img[0x40:0x60] = bytes(range(32))
+    img[0x1000:0x1004] = b"MOD0"
+    struct.pack_into("<i", img, 0x1004, 0x2000 - 0x1000)
+    symtab, strtab = 0x1100, 0x1100 + 24 * (len(symbols) + 1)
+    strs = b"\0"
+    for i, (name, value, defined) in enumerate(symbols):
+        struct.pack_into("<IBBHQQ", img, symtab + 24 * (i + 1), len(strs), 0x12, 0, 1 if defined else 0, value, 16 if defined else 0)
+        strs += name.encode() + b"\0"
+    img[strtab:strtab + len(strs)] = strs
+    dyn = [(5, strtab), (6, symtab), (10, len(strs)), (11, 24), (0, 0)]
+    for k, (tag, val) in enumerate(dyn):
+        struct.pack_into("<QQ", img, 0x2000 + 16 * k, tag, val)
+    return bytes(img)
+
+
+def test_nro_segments_and_symbols():
+    r = si.parse_nro(make_nro([("fm_event_menu", 0x204, True), ("memcpy", 0, False), ("btl_main", 0x300, True)]))
+    assert [s["name"] for s in r["segments"]] == ["text", "rodata", "data"]
+    assert r["mod0_offset"] == 0x1000 and r["bss_size"] == 0x4000
+    syms = si.dynamic_symbols(r["image"], r["mod0_offset"])
+    assert [(n, v, d) for n, v, _s, _k, d in syms] == [("fm_event_menu", 0x204, True), ("memcpy", 0, False), ("btl_main", 0x300, True)]
+    assert syms[0][3] == "func"
+
+
+def test_nro_cut_short_and_wrong_magic():
+    nro = make_nro([("a", 1, True)])
+    with pytest.raises(si.SwitchError):
+        si.parse_nro(nro[:0x2800])
+    with pytest.raises(si.SwitchError):
+        si.parse_nro(b"\0" * 0x100)
+
+
+def test_symbols_need_mod0():
+    with pytest.raises(si.SwitchError):
+        si.dynamic_symbols(b"\0" * 64, None)

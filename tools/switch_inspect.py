@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Reads the already decrypted, already extracted program of a Switch title: the files of its `exefs` folder.
 
-  tools/switch_inspect.py <exefs-dir | main | main.npdm>
+  tools/switch_inspect.py [--symbols] <exefs-dir | main | main.npdm | plugin.nro>
 
 No decryption is done or possible here: NCA/PFS0 containers are refused with a message. The player produces the plain folders with
 third-party tools on their own machine (docs/switch.md). What is read: the NSO segments (LZ4 block decompression, SHA-256 of each segment
 checked against the header), the build id, the MOD0 offset, and the `main.npdm` metadata with the services the program may open
-(that list is the scope of the HLE a port needs).
+(that list is the scope of the HLE a port needs). `.nro` files (the plugins of a RomFS, e.g. Plugins/GameNative.nro) are read the same way;
+`--symbols` lists the function and data symbols a module exports (its dynamic symbol table, reached through MOD0).
 """
 import hashlib
 import struct
@@ -82,13 +83,81 @@ def parse_nso(data: bytes) -> dict:
         if check_hash and digest != hashes[k]:
             raise SwitchError("%s segment: SHA-256 does not match the header" % name)
     bss = struct.unpack_from("<I", data, 0x3c)[0]
-    mod0 = None
-    text = segs[0]["data"]
-    if len(text) >= 8:
-        off = struct.unpack_from("<I", text, 4)[0]
-        if off + 4 <= len(text) and text[off:off + 4] == b"MOD0":
-            mod0 = off
-    return dict(version=version, flags=flags, build_id=data[0x40:0x60].hex(), bss_size=bss, segments=segs, mod0_offset=mod0)
+    image = build_image(segs)
+    return dict(version=version, flags=flags, build_id=data[0x40:0x60].hex(), bss_size=bss, segments=segs, mod0_offset=find_mod0(image),
+                image=image)
+
+
+def build_image(segs) -> bytes:
+    """The memory image of a module: the segments at their memory offsets (zero between them)."""
+    end = max(s["memory_offset"] + len(s["data"]) for s in segs)
+    img = bytearray(end)
+    for s in segs:
+        img[s["memory_offset"]:s["memory_offset"] + len(s["data"])] = s["data"]
+    return bytes(img)
+
+
+def find_mod0(image: bytes):
+    """Offset of the MOD0 header: the second word of the module, in text, points at it."""
+    if len(image) >= 8:
+        off = struct.unpack_from("<I", image, 4)[0]
+        if off + 4 <= len(image) and image[off:off + 4] == b"MOD0":
+            return off
+    return None
+
+
+def parse_nro(data: bytes) -> dict:
+    """NRO0: a plugin with text/rodata/data laid out contiguously, file offset = memory offset."""
+    if len(data) < 0x70 or data[0x10:0x14] != b"NRO0":
+        raise SwitchError("not an NRO (magic %r)" % data[0x10:0x14])
+    version, size, flags = struct.unpack_from("<III", data, 0x14)
+    segs = []
+    for k, name in enumerate(("text", "rodata", "data")):
+        off, sz = struct.unpack_from("<II", data, 0x20 + 8 * k)
+        if off + sz > len(data):
+            raise SwitchError("%s segment is cut short" % name)
+        segs.append(dict(name=name, memory_offset=off, size=sz, data=data[off:off + sz]))
+    bss, = struct.unpack_from("<I", data, 0x38)
+    build_id = data[0x40:0x60].hex()
+    image = data[:max(s["memory_offset"] + s["size"] for s in segs)]
+    return dict(version=version, flags=flags, build_id=build_id, bss_size=bss, segments=segs, mod0_offset=find_mod0(image), image=image)
+
+
+def dynamic_symbols(image: bytes, mod0: int):
+    """The exported/imported symbols of a module: [(name, value, size, kind, defined)] read from its dynamic section."""
+    if mod0 is None:
+        raise SwitchError("no MOD0 header")
+    dyn_off, = struct.unpack_from("<i", image, mod0 + 4)
+    pos = mod0 + dyn_off
+    tags = {}
+    while pos + 16 <= len(image):
+        tag, val = struct.unpack_from("<QQ", image, pos)
+        pos += 16
+        if tag == 0:
+            break
+        tags.setdefault(tag, val)
+    symtab, strtab, strsz = tags.get(6), tags.get(5), tags.get(10)
+    syment = tags.get(11, 24)
+    if symtab is None or strtab is None or syment != 24:
+        raise SwitchError("no dynamic symbol table")
+    if 4 in tags and tags[4] + 8 <= len(image):  # DT_HASH: nchain is the number of symbols
+        nsym = struct.unpack_from("<II", image, tags[4])[1]
+    elif strtab > symtab:  # the symbol table is usually right before the string table
+        nsym = (strtab - symtab) // 24
+    else:
+        raise SwitchError("cannot size the symbol table")
+    out = []
+    for i in range(1, nsym):
+        o = symtab + 24 * i
+        if o + 24 > len(image):
+            break
+        name_off, info, _other, shndx, value, size = struct.unpack_from("<IBBHQQ", image, o)
+        if strsz is not None and name_off >= strsz:
+            continue
+        end = image.find(b"\0", strtab + name_off)
+        name = image[strtab + name_off:end].decode("ascii", "replace")
+        out.append((name, value, size, "func" if (info & 15) == 2 else "object" if (info & 15) == 1 else "other", shndx != 0))
+    return out
 
 
 def parse_npdm(data: bytes) -> dict:
@@ -116,11 +185,32 @@ def parse_npdm(data: bytes) -> dict:
                 main_thread_stack=stack, version=version, services=services)
 
 
+def print_module(f: Path, r: dict, kind: str, symbols: bool):
+    print("%s: %s v%d build id %s bss 0x%x MOD0 %s" % (f.name, kind, r["version"], r["build_id"], r["bss_size"],
+                                                     "none" if r["mod0_offset"] is None else "0x%x" % r["mod0_offset"]))
+    for s in r["segments"]:
+        extra = "%s hash %s" % ("lz4" if s["compressed"] else "raw", "ok" if s["hash_ok"] else "BAD") if "compressed" in s else ""
+        print("  %-6s memory 0x%08x size 0x%x %s" % (s["name"], s["memory_offset"], s["size"], extra))
+    if symbols:
+        try:
+            syms = dynamic_symbols(r["image"], r["mod0_offset"])
+        except SwitchError as e:
+            print("  symbols: %s" % e)
+            return
+        defined = [x for x in syms if x[4]]
+        print("  symbols: %d defined, %d imported" % (len(defined), len(syms) - len(defined)))
+        for name, value, size, k, _ in sorted(defined, key=lambda x: x[1]):
+            print("  0x%08x %6d %-6s %s" % (value, size, k, name))
+
+
 def main(argv):
-    if len(argv) != 2:
+    args = argv[1:]
+    symbols = "--symbols" in args
+    args = [a for a in args if a != "--symbols"]
+    if len(args) != 1:
         print(__doc__)
         return 2
-    p = Path(argv[1])
+    p = Path(args[0])
     files = [p] if p.is_file() else [q for q in sorted(p.iterdir()) if q.is_file()]
     for f in files:
         data = f.read_bytes()
@@ -131,12 +221,9 @@ def main(argv):
                     f.name, r["name"], r["title_id"], "64" if r["is_64bit"] else "32", r["main_thread_priority"], r["main_thread_core"], r["main_thread_stack"], len(r["services"])))
                 print("  services: " + " ".join(sorted(r["services"])))
             elif data[:4] == b"NSO0" or f.name in ("main", "rtld") or f.name.startswith("subsdk"):
-                r = parse_nso(data)
-                print("%s: NSO v%d build id %s bss 0x%x MOD0 %s" % (f.name, r["version"], r["build_id"], r["bss_size"],
-                                                                 "none" if r["mod0_offset"] is None else "0x%x" % r["mod0_offset"]))
-                for s in r["segments"]:
-                    print("  %-6s memory 0x%08x size 0x%x %s hash %s" % (s["name"], s["memory_offset"], s["size"],
-                                                                       "lz4" if s["compressed"] else "raw", "ok" if s["hash_ok"] else "BAD"))
+                print_module(f, parse_nso(data), "NSO", symbols)
+            elif data[0x10:0x14] == b"NRO0" or f.suffix == ".nro":
+                print_module(f, parse_nro(data), "NRO", symbols)
         except SwitchError as e:
             print("%s: %s" % (f.name, e))
             return 1
