@@ -1,6 +1,6 @@
 # 0002: Switch Remastered: the native plugin is the game; named functions feed the other ports
 
-Status: proposed
+Status: accepted (option 3 delivered; option 2 in progress)
 
 ## Context
 
@@ -16,7 +16,7 @@ The decrypted `exefs`/`romfs` of the base title and update 2.1.0 (`docs/switch.m
 
 Option 3 now, option 2 kept open. Nothing is committed that is derived from the title: names and tables stay on the player's machine, read with `tools/switch_inspect.py --symbols`.
 
-Option 2 starts when (a) `DATA.zarc` is understood (done: `tools/zarc.py`, `docs/switch.md`), (b) the callback interface between Unity and the plugin is listed from the plugin's own call sites, and (c) an AArch64 front end is scheduled in `ps2recomp`. Until then the catalog entry stays at "identification".
+Option 2 has started: (a) `DATA.zarc` is understood (`tools/zarc.py`, `docs/switch.md`) and (c) the AArch64 front end exists in `ps2recomp` (`a64-gen`, `a64rt`; ps2recomp ADR 0006; the whole 9 MB plugin generates in a second and its recompiled functions agree with Unicorn on every function and instruction tested). Still open: (b) the interface between Unity and the plugin (the plugin fills command buffers and state structures that Unity reads; its entry points are `UgxGameNative_PreInit/Initialize/Update/Terminate`), and a host that provides the plugin's ~195 imports (libc, libc++ strings and streams, pthreads, `nn::fs/os/hid/oe/account/aoc`) and replaces the Unity side (draw, audio, movies, input, save data). Until then the catalog entry stays at "identification".
 
 ## Consequences
 

@@ -38,6 +38,12 @@ On the library's builds (of ~3,860 named C functions in the plugin): PSP EU 354 
 
 The generators read the table: `psp-gen ... --names names.tsv` and `ps1-gen ... --names names.tsv` write `// name` above each listed function (rows `ADDRESS<TAB>NAME`, `OVERLAY:ADDRESS<TAB>NAME` for a PS1 overlay). Comments only: the generated code is otherwise identical.
 
+## Recompiling the plugin
+
+`a64-gen` of the `ps2recomp` repository turns `Plugins/GameNative.nro` into C++ (8,399 functions, 1.14 million instructions, about a second; compiling the result takes about ten minutes with gcc). `a64rt::load_module` maps the NRO, applies its 70,288 relocations and binds its imports to a host table. Guest pointers are host pointers (ps2recomp ADR 0006). The generated functions were compared with Unicorn running the real plugin code on the same memory: 6,936 functions, 9,178 runs, no difference (most random calls stop early in Unicorn on an unmapped pointer, because no game state exists). Nothing of the plugin has run for real yet: the host does not exist.
+
+What a host has to provide (from the plugin's dynamic symbols): about 100 libc functions (strings, memory, `printf` family, `qsort`, math, `fopen` family, `malloc` family), a small part of libc++ built on the libc++ ABI layout (`std::string` append, assign, insert, destructor, `to_string`, `ostream` and `ostringstream` pieces, `mutex`, `recursive_mutex`, `condition_variable`, `shared_weak_count`), pthreads (create, join, mutex, condition), and 41 `nn::` services (file system including save data and add-on content, `os` ticks and sleep, `hid` controller support, `oe` focus and screenshot switches, `account`, `util` UTF-8/16). The plugin's exports are `UgxGameNative_PreInit`, `_Initialize`, `_Update`, `_Terminate` and a few getters.
+
 ## Not started, and why
 
-No code generator, runtime or `prepare` step exists for the Switch. The three questions of the first analysis are answered above (Unity shell around a native AArch64 game plugin; 49 services in `main.npdm`, most of them Unity's; no graphics API on the game side). What is still open is in ADR 0002.
+No `prepare` step and no host (imports, Unity-side replacement) exist for the Switch; the code generator and the runtime that loads the plugin do. The three questions of the first analysis are answered above (Unity shell around a native AArch64 game plugin; 49 services in `main.npdm`, most of them Unity's; no graphics API on the game side). What is still open is in ADR 0002.
