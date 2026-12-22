@@ -24,6 +24,10 @@ Seen to work on the three NSPs of the library (retail keys of the player, key ge
 
 See ADR 0002 for what this means for the port.
 
+## Naming PSP functions from the Switch plugin
+
+`tools/match_names.py --psp-boot BOOT.BIN --psp-gen generated/psp-eu --nro Plugins/GameNative.nro --out names.tsv` pairs the functions of the PSP build with symbols of the plugin (needs python3 and `capstone`). Strings are rare in code (the game text is in data files) and the plugin's structures changed (64-bit pointers, the Remaster's C++ layer), so the pairing rests on what survives the change of processor: data tables a function reads, rare constants, small immediates (weighted Jaccard, mutual best), then the call graph. Each row of the table says how sure it is: `certain` (a string or data table that only that function reads on both sides), `likely` (the same distinctive immediates; about nine in ten of the `certain` pairs are found again this way), `inferred` (spread through the call graph, not checked). On the EU build 354 of the ~3,860 named C functions get a PSP counterpart (203 certain, 142 likely, 9 inferred). The table stays on the player's machine; nothing derived from the game is committed.
+
 ## Not started, and why
 
 No code generator, runtime or `prepare` step exists for the Switch. The three questions of the first analysis are answered above (Unity shell around a native AArch64 game plugin; 49 services in `main.npdm`, most of them Unity's; no graphics API on the game side). What is still open is in ADR 0002.
