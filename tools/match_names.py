@@ -4,6 +4,7 @@
 
   tools/match_names.py --target psp --image BOOT.BIN --gen generated/psp-eu --nro GameNative.nro [--base 0x08804000] [--out names.tsv]
   tools/match_names.py --target ps1 --image generated/ps1-jp/SLPS_030.50 --gen generated/ps1-jp --nro GameNative.nro [--out names.tsv]
+  tools/match_names.py --target ps1 ... --via-psp psp-names.tsv --psp-image BOOT.BIN --psp-gen generated/psp-eu
 
 Both programs are the same game source built for two processors, so what survives the change of ISA is data: the C strings a function
 reads, its calls to other functions, its large constants. The tool
@@ -11,6 +12,9 @@ reads, its calls to other functions, its large constants. The tool
   2. finds, in each, the addresses it forms (PSP/PS1: lui/addiu pairs seen in the generated code; Switch: ADRP + ADD/LDR) that point at a C string;
   3. pairs functions that are the only ones on each side to read the same string, then spreads the pairing through the call graph
      (a pair's callers/callees that are unique candidates for each other).
+A PS1 build is much older than the Remaster, so few of its functions share anything with the plugin. With `--via-psp NAMES.TSV --psp-image BOOT.BIN --psp-gen generated/psp-eu`
+the PS1 functions are also paired with the functions of the PSP build (same MIPS family, same game source, far closer than the Switch code); a PS1 function paired with a PSP function
+that the table of `--target psp` names takes that name. No Switch file is needed for that run (`--nro` may be left out); pairs found directly against the Switch win on conflict.
 Nothing is written into the repository: the output is a table on the player's machine (address, Switch name, confidence, function, evidence); `psp-gen --names` / `ps1-gen --names`
 reads it to write the names as comments in the generated code.
 Needs the decrypted plain files (docs/switch.md) and the generated code of `prepare-psp.sh`; python3 and the `capstone` module.
@@ -365,7 +369,7 @@ def seeds(psp, sw):
 
 def size_ok(pf, sf):
     """PSP counts C++ lines of the generated code (about one per instruction); the Switch size is in bytes (4 per instruction)."""
-    a, b = max(pf["size"], 1), max(sf["size"] // 4, 1)
+    a, b = max(pf["size"], 1), max(sf.get("insns", sf["size"] // 4), 1)
     return 0.25 <= a / b <= 4.0
 
 
@@ -484,7 +488,11 @@ def main(argv):
     ap.add_argument("--target", choices=sorted(TARGETS), default="psp", help="the build to name: psp (BOOT.BIN) or ps1 (the PS-X EXE)")
     ap.add_argument("--image", required=True, help="PSP: the plain BOOT.BIN; PS1: the PS-X EXE (generated/ps1-*/SLPS_*)")
     ap.add_argument("--gen", required=True, help="the generated code folder of that build (generated/psp-eu, generated/ps1-jp, ...)")
-    ap.add_argument("--nro", required=True)
+    ap.add_argument("--nro", help="the plugin (GameNative.nro); optional with --via-psp")
+    ap.add_argument("--via-psp", metavar="TSV", help="PS1: the table written by --target psp; PS1 functions take the name of the PSP function they are paired with")
+    ap.add_argument("--psp-image", help="with --via-psp: the plain BOOT.BIN")
+    ap.add_argument("--psp-gen", help="with --via-psp: the generated code folder of the PSP build")
+    ap.add_argument("--psp-base", default="0x08804000", help="with --via-psp: load address of the PSP module")
     ap.add_argument("--base", default="0x08804000", help="PSP load address of the module")
     ap.add_argument("--disc", help="PS1: the disc 1 image (.cue or .bin) to read the overlays from (with --config)")
     ap.add_argument("--config", help="PS1: config/ps1-<region>.cfg (its overlay lines)")
@@ -500,22 +508,76 @@ def main(argv):
         exe_names = set(psp)
         for name, oimg in ps1_overlay_images(a.disc, a.config, img):
             psp.update(psp_functions(a.gen, oimg, "ov_%s_[0-9]*.cpp" % name, name + ":", exe_names))
-    sw = switch_functions(a.nro)
-    print("%s: %d functions, %d read a string; Switch: %d functions, %d read a string" % (
-        a.target.upper(), len(psp), sum(1 for f in psp.values() if f["strings"]), len(sw), sum(1 for f in sw.values() if f["strings"])))
-    pairs, n0, n1, certain = match(psp, sw)
-    # The C++ layer of the Switch plugin (ImGui, threads, dialogs, the `Border*` wrappers) is the Remaster's own code: a PSP function cannot be
-    # one of those unless strings or data prove it, so immediates and the call graph only name the plain C functions of the original game.
-    named = {k: v for k, v in pairs.items() if sw[v[0]]["named"] and (k in certain or not v[0].startswith("_Z"))}
-    print("paired: %d (%d from strings/data/constants, %d from immediates, %d through the call graph); %d with a Switch symbol name" % (
-        len(pairs), n0, n1, len(pairs) - n0 - n1, len(named)))
-    lines = ["%s0x%08x\t%s\t%s\t%s\t%s" % (psp[k]["ov"] + ":" if psp[k]["ov"] else "", psp[k]["addr"], v[0], "certain" if k in certain else ("inferred" if v[1][0].startswith("call graph") else "likely"),
-                                        k, "; ".join(v[1][:3])) for k, v in sorted(named.items(), key=lambda kv: (psp[kv[0]]["ov"], psp[kv[0]]["addr"]))]
+    if a.via_psp and a.target != "ps1":
+        raise SystemExit("--via-psp is for --target ps1")
+    if not a.nro and not a.via_psp:
+        raise SystemExit("--nro is required (or --via-psp for a PS1 build)")
+    rows = {}  # function key -> (switch symbol, confidence, evidence)
+    certain_keys = set()
+    if a.nro:
+        sw = switch_functions(a.nro)
+        print("%s: %d functions, %d read a string; Switch: %d functions, %d read a string" % (
+            a.target.upper(), len(psp), sum(1 for f in psp.values() if f["strings"]), len(sw), sum(1 for f in sw.values() if f["strings"])))
+        pairs, n0, n1, certain = match(psp, sw)
+        # The C++ layer of the Switch plugin (ImGui, threads, dialogs, the `Border*` wrappers) is the Remaster's own code: a PSP function cannot be
+        # one of those unless strings or data prove it, so immediates and the call graph only name the plain C functions of the original game.
+        named = {k: v for k, v in pairs.items() if sw[v[0]]["named"] and (k in certain or not v[0].startswith("_Z"))}
+        print("paired: %d (%d from strings/data/constants, %d from immediates, %d through the call graph); %d with a Switch symbol name" % (
+            len(pairs), n0, n1, len(pairs) - n0 - n1, len(named)))
+        for k, v in named.items():
+            rows[k] = (v[0], "certain" if k in certain else ("inferred" if v[1][0].startswith("call graph") else "likely"), "; ".join(v[1][:3]))
+    if a.via_psp:
+        if not (a.psp_image and a.psp_gen):
+            raise SystemExit("--via-psp needs --psp-image and --psp-gen")
+        direct = len(rows)
+        for k, v in via_psp(psp, a).items():
+            if k not in rows:
+                rows[k] = v
+        print("through the PSP build: %d more names (%d directly from the Switch plugin)" % (len(rows) - direct, direct))
+    lines = ["%s0x%08x\t%s\t%s\t%s\t%s" % (psp[k]["ov"] + ":" if psp[k]["ov"] else "", psp[k]["addr"], v[0], v[1], k, v[2])
+             for k, v in sorted(rows.items(), key=lambda kv: (psp[kv[0]]["ov"], psp[kv[0]]["addr"]))]
     if a.out:
         Path(a.out).write_text("address\tswitch_symbol\tconfidence\tfunction\tevidence\n" + "\n".join(lines) + "\n")
     else:
         print("\n".join(lines[:50]))
     return 0
+
+
+def read_names(path):
+    """{function key: (symbol, confidence)} of a table written by this tool (the PSP build: keys are `f_XXXXXXXX`)."""
+    out = {}
+    for line in Path(path).read_text().splitlines()[1:]:
+        c = line.split("\t")
+        if len(c) >= 4:
+            out[c[3]] = (c[1], c[2])
+    return out
+
+
+RANK = {"certain": 0, "likely": 1, "inferred": 2}
+
+
+def via_psp(ps1, a):
+    """{PS1 function key: (symbol, confidence, evidence)}: the PS1 functions paired with PSP functions that already have a Switch name.
+    A name is `certain` only when both pairings are; otherwise it takes the weaker of the two."""
+    global ADDR
+    names = read_names(a.via_psp)
+    ADDR = TARGETS["psp"]
+    pimg = load_psp_image(a.psp_image, int(a.psp_base, 0))
+    psp = psp_functions(a.psp_gen, pimg)
+    for f in psp.values():
+        f["insns"] = f["size"]  # both sides count generated lines: one per instruction
+    ADDR = TARGETS["ps1"]
+    pairs, n0, n1, certain = match(ps1, psp)
+    print("PS1 functions paired with PSP functions: %d (%d strings/data/constants, %d immediates, %d call graph); %d of them named" % (
+        len(pairs), n0, n1, len(pairs) - n0 - n1, sum(1 for v in pairs.values() if v[0] in names)))
+    out = {}
+    for k, (q, ev) in pairs.items():
+        if q not in names:
+            continue
+        sym, conf = names[q]
+        mine = "certain" if k in certain else ("inferred" if ev[0].startswith("call graph") else "likely")
+        out[k] = (sym, max(conf, mine, key=RANK.get), "via PSP %s (%s): %s" % (q, conf, "; ".join(ev[:2])))
+    return out
 
 
 if __name__ == "__main__":
