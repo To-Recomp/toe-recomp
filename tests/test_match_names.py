@@ -77,3 +77,15 @@ def test_psx_exe_loads_at_its_header_address(tmp_path):
     with pytest.raises(SystemExit):
         (tmp_path / "bad").write_bytes(b"\0" * 0x900)
         mn.load_psx_image(tmp_path / "bad")
+
+
+def test_size_ok_counts_instructions_when_given():
+    assert mn.size_ok(fn(size=100), dict(fn(size=400), insns=100))  # generated lines on both sides
+    assert not mn.size_ok(fn(size=100), fn(size=4000))  # Switch bytes: 1000 instructions
+
+
+def test_read_names_and_rank(tmp_path):
+    t = tmp_path / "n.tsv"
+    t.write_text("address\tswitch_symbol\tconfidence\tfunction\tevidence\n0x08804418\trandomMT\tlikely\tf_08804418\timmediates 0.35\n")
+    assert mn.read_names(t) == {"f_08804418": ("randomMT", "likely")}
+    assert max("certain", "likely", key=mn.RANK.get) == "likely"  # the weaker of two pairings
