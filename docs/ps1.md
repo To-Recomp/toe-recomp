@@ -45,8 +45,13 @@ Built with `scripts/prepare-ps1.sh <jp|us> <disc1.cue> [build-dir]`, run with `t
 
 | Release | Reached | Not tested |
 |---|---|---|
-| ps1-jp (disc 1) | Namco logo, full opening FMV, title, New Game, intro cutscene, first field map with the character visible (frame 40000) | battles, menus, save/load, disc swap, discs 2/3 |
-| ps1-us "Tales of Destiny II" (disc 1) | same path, English dialogue box on the first scene, first field map | same |
+| ps1-jp (disc 1) | Namco logo, full opening FMV, title, New Game, intro cutscene, first field map, random battles with damage numbers, game over back to the title, menu, Save to memory card (`BISLPSP03050.TOE`), Load Game from the title back to the saved field | disc swap, discs 2/3 |
+| ps1-us "Tales of Destiny II" (disc 1) | same path (English), Rocky Hawk battle, Save (`BASLUS-01355.TOD2`, "Save complete"), Load Game resumes on the saved field | disc swap, discs 2/3 |
+| ps1-us disc 2 | boots to the title, Load Game lists the disc 1 save and the game asks "Please insert DISC 1." (it needs data that only disc 1 holds) | anything past that: a save made on disc 2 is needed (disc 2 is reached after hours of play) |
+
+These runs are headless and blind: `tools/play_script.py` prints the `--press` arguments (START, then the confirm button, then a seeded random walk
+that walks into encounters); the same arguments replay the same state, so a menu can be filmed by adding `--press` options and `--shot-every N:PREFIX --shot-from F`.
+Menu route to Save (both releases): triangle, down, right x4 (the last tab), confirm; then confirm on slot 1.
 
 The confirm button is circle on the Japanese release and cross on the US one (the game's own convention).
 No audio was listened to and no window was opened (no SDL here); there is no reference emulator in this workspace to compare frames or timings with.
