@@ -24,7 +24,7 @@ The game loads six `PRX` files from the disc (`kmodule/videocodec.prx`, `mpegbas
 
 ## How it is built
 
-`scripts/prepare-psp.sh <image.iso>` builds `psp-gen` (ps2recomp), writes C++ for every function of `BOOT.BIN` into `generated/psp-eu` (never committed) and builds `toe_psp`.
+`[RELEASE=eu|undub] scripts/prepare-psp.sh <image.iso>` builds `psp-gen` (ps2recomp), writes C++ for every function of `BOOT.BIN` into `generated/psp-<release>` (never committed) and builds `toe_psp`.
 `toe_psp --disc <image.iso> --ms-root <dir>` runs it; `--ms-root` is the host directory behind `ms0:/` (saves go to `<dir>/PSP/SAVEDATA/<game><slot>/`).
 Other options: `--frames N`, `--shot PREFIX`, `--shot-every N:PREFIX`, `--press FRAME:BUTTONS:HOLD`. Debug: `PSPRT_TRACE_HLE=1`, `PSPRT_TRACE_IO=1`, and for a build made with `psp-gen --trace-calls`: `PSPRT_TRACE_CALLS=1`.
 
@@ -32,9 +32,13 @@ Other options: `--frames N`, `--shot PREFIX`, `--shot-every N:PREFIX`, `--press 
 
 Headless runs on the user's UMD image (EU, v2.02), checked on the screenshots and the `--wav` the runner writes:
 
-| Reached | Not tested |
-|---|---|
-| "Produced by NAMCO", the opening movie (`op.pmf`, H.264 + ATRAC3plus through sceMpeg), title screen, New Game, first scenes with English dialogue (cross confirms), title music, sound effects through sceSasCore, savedata/message dialogs answered | battles, menus, save/load, other movies, the SDL window with a real display, sound card and controller, other regions |
+| Image | Reached | Not tested |
+|---|---|---|
+| EU v2.02 (`RELEASE=eu`, default) | "Produced by NAMCO", the opening movie (`op.pmf`), title screen, New Game, first scenes with English dialogue (cross confirms), title music, sound effects, random battles (Night Raid, boss fight), result screen, field menu, Save (`ULES00176-000/DATA.BIN`), Load Game from the title back to the saved place | movies other than the opening, the SDL window with a real display, sound card and controller |
+| "UNDUB" image (`RELEASE=undub`, `config/psp-undub.cfg`) | boots, cutscene, field, a Night Raid battle, game over back to the title, menu, Save, Load Game from the title back to the saved place | same |
+
+The UNDUB image has the layout of ULES-00176 (same `PSP_GAME/SYSDIR/BOOT.BIN` PRX, same base address) with a patched `BOOT.BIN` (7 804 bytes differ from v2.02), so it needs its own generated code: `RELEASE=undub scripts/prepare-psp.sh <image.iso>`.
+The runs are headless and blind (`tools/play_script.py` for the inputs); the menu route to Save is triangle, down, right x4, cross, then cross on the dialogs.
 
 - Code generator, kernel, GE, VFPU and the interpreter fallback are the shared PSP core of ps2recomp (also used by Tales of Phantasia); this repository only adds `config/psp-eu.cfg` and the game target.
 - The media side comes from ps2recomp too: ATRAC3plus decoder (matches FFmpeg on all 110 `.at3` files), H.264 + PSMF (bit-identical to FFmpeg on all 18 movies), sceAudio/sceAtrac3plus/sceSasCore.
