@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Relates the functions of the PSP build of a game to the named functions of its Switch plugin.
+"""Relates the functions of the PSP or PS1 build of a game to the named functions of its Switch plugin.
 
-  tools/match_names.py --psp-boot BOOT.BIN --psp-gen generated/psp-eu --nro GameNative.nro [--base 0x08804000] [--out matches.tsv]
+  tools/match_names.py --target psp --image BOOT.BIN --gen generated/psp-eu --nro GameNative.nro [--base 0x08804000] [--out names.tsv]
+  tools/match_names.py --target ps1 --image generated/ps1-jp/SLPS_030.50 --gen generated/ps1-jp --nro GameNative.nro [--out names.tsv]
 
 Both programs are the same game source built for two processors, so what survives the change of ISA is data: the C strings a function
 reads, its calls to other functions, its large constants. The tool
-  1. lists the PSP functions (the `f_XXXXXXXX` of the generated code) and the Switch functions (dynamic symbols of the NRO, with sizes);
-  2. finds, in each, the addresses it forms (PSP: lui/addiu pairs seen in the generated code; Switch: ADRP + ADD/LDR) that point at a C string;
+  1. lists the PSP/PS1 functions (the `f_XXXXXXXX` of the generated code) and the Switch functions (dynamic symbols of the NRO, with sizes);
+  2. finds, in each, the addresses it forms (PSP/PS1: lui/addiu pairs seen in the generated code; Switch: ADRP + ADD/LDR) that point at a C string;
   3. pairs functions that are the only ones on each side to read the same string, then spreads the pairing through the call graph
      (a pair's callers/callees that are unique candidates for each other).
-Nothing is written into the repository: the output is a table on the player's machine (PSP address, Switch name, evidence, score).
+Nothing is written into the repository: the output is a table on the player's machine (address, Switch name, confidence, function, evidence); `psp-gen --names` / `ps1-gen --names`
+reads it to write the names as comments in the generated code.
 Needs the decrypted plain files (docs/switch.md) and the generated code of `prepare-psp.sh`; python3 and the `capstone` module.
 """
 import argparse
@@ -30,6 +32,8 @@ except ImportError:  # pragma: no cover
     capstone = None
 
 MIN_STR = 5
+ADDR = (0x08800000, 0x0a000000)  # where the program's data lives in the guest address space (set by --target)
+TARGETS = {"psp": (0x08800000, 0x0a000000), "ps1": (0x80010000, 0x80200000)}
 
 
 # ---------------------------------------------------------------- memory images
@@ -72,6 +76,46 @@ class Image:
         return None
 
 
+def load_psx_image(path):
+    """A PS-X EXE: the text segment at the load address of its header."""
+    d = Path(path).read_bytes()
+    if d[:8] != b"PS-X EXE":
+        raise SystemExit("%s: not a PS-X EXE" % path)
+    addr, size = struct.unpack_from("<II", d, 0x18)
+    img = Image()
+    img.add(addr, d[0x800:0x800 + size])
+    return img
+
+
+def ps1_overlay_images(disc, config, exe_image):
+    """[(name, Image)] for the `overlay NAME PATH [ADDR]` lines of a ps1 config: the executable plus the overlay file at its load address."""
+    import dump_identify as di
+    disc = Path(disc)
+    if disc.suffix.lower() == ".cue":  # the first FILE of the cue sheet
+        m = re.search(r'FILE\s+"([^"]+)"', disc.read_text(errors="replace"))
+        if not m:
+            raise SystemExit("%s: no FILE line" % disc)
+        disc = disc.parent / m.group(1)
+    iso = di.Iso9660(disc)
+    base = None
+    out = []
+    for line in Path(config).read_text().splitlines():
+        parts = line.split("#")[0].split()
+        if len(parts) >= 2 and parts[0] == "base":
+            base = int(parts[1], 0)
+        elif len(parts) >= 3 and parts[0] == "overlay":
+            data = iso.read_file(parts[2])
+            addr = int(parts[3], 0) if len(parts) > 3 else base
+            if data is None or addr is None:
+                print("overlay %s: not on the disc or without an address, skipped" % parts[1], file=sys.stderr)
+                continue
+            img = Image()
+            img.segs = list(exe_image.segs)
+            img.add(addr, data)
+            out.append((parts[1], img))
+    return out
+
+
 def load_psp_image(path, base):
     d = Path(path).read_bytes()
     if d[:4] != b"\x7fELF":
@@ -105,17 +149,19 @@ CONST_RE = re.compile(r"\b0x([0-9a-f]{8})u\b")
 COMMON_CONSTS = {0x3f800000, 0xffffffff, 0x7fffffff, 0x80000000, 0x0000ffff, 0x00ff00ff, 0xff00ff00, 0xffff0000, 0xff000000, 0x00ffffff}
 
 
-def psp_functions(gen_dir, img):
-    """{name: dict(addr, strings=set, calls=list, consts=set)} from the generated C++."""
+def psp_functions(gen_dir, img, pattern="game_*.cpp", prefix="", exe=None):
+    """{name: dict(addr, strings=set, calls=list, consts=set)} from the generated C++.
+    prefix names the functions of a PS1 overlay (`field_base:f_8011e5a0`: the overlays reuse addresses); exe holds the program's functions,
+    which an overlay calls by their plain name."""
     funcs = {}
     cur = None
     regs = {}
-    for f in sorted(Path(gen_dir).glob("game_*.cpp")):
+    for f in sorted(Path(gen_dir).glob(pattern)):
         for line in f.read_text(errors="replace").split("\n"):
             m = FUNC_RE.match(line)
             if m:
-                cur = dict(addr=int(m.group(1)[2:], 16), strings=set(), calls=[], size=0, blobs=set(), consts=set(), imms=set())
-                funcs[m.group(1)] = cur
+                cur = dict(addr=int(m.group(1)[2:], 16), strings=set(), calls=[], size=0, blobs=set(), consts=set(), imms=set(), ov=prefix.rstrip(":"))
+                funcs[prefix + m.group(1)] = cur
                 regs = {}
                 continue
             if cur is None:
@@ -123,22 +169,22 @@ def psp_functions(gen_dir, img):
             cur["size"] += 1
             for c in CALL_RE.findall(line):
                 if int(c[2:], 16) != cur["addr"]:
-                    cur["calls"].append(c)
+                    cur["calls"].append(c if exe is not None and c in exe else prefix + c)
             for im in IMM_RE.finditer(line):
                 v = int(im.group(1), 16)
                 if 0x10 <= v <= 0xfffe:
                     cur["imms"].add(v)
             for cm in CONST_RE.finditer(line):
                 v = int(cm.group(1), 16)
-                if v >= 0x10000 and not (0x08800000 <= v < 0x0a000000) and v not in COMMON_CONSTS and (v & 0xffff) != 0:
+                if v >= 0x10000 and not (ADDR[0] <= v < ADDR[1]) and v not in COMMON_CONSTS and (v & 0xffff) != 0:
                     cur["consts"].add(v)
             m = LUI_RE.search(line)
             if m:
                 v = int(m.group(2), 16)
-                b = img.blob(v) if 0x08800000 <= v < 0x0a000000 else None
+                b = img.blob(v) if ADDR[0] <= v < ADDR[1] else None
                 if b:
                     cur["blobs"].add(b)
-                regs[int(m.group(1))] = v if 0x08800000 <= v < 0x0a000000 else None
+                regs[int(m.group(1))] = v if ADDR[0] <= v < ADDR[1] else None
                 # a constant that is the address itself (ori/addiu folded into one) is also tried
                 s = img.read_cstr(v)
                 if s:
@@ -435,27 +481,38 @@ def match(psp, sw):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--psp-boot", required=True)
-    ap.add_argument("--psp-gen", required=True)
+    ap.add_argument("--target", choices=sorted(TARGETS), default="psp", help="the build to name: psp (BOOT.BIN) or ps1 (the PS-X EXE)")
+    ap.add_argument("--image", required=True, help="PSP: the plain BOOT.BIN; PS1: the PS-X EXE (generated/ps1-*/SLPS_*)")
+    ap.add_argument("--gen", required=True, help="the generated code folder of that build (generated/psp-eu, generated/ps1-jp, ...)")
     ap.add_argument("--nro", required=True)
-    ap.add_argument("--base", default="0x08804000")
+    ap.add_argument("--base", default="0x08804000", help="PSP load address of the module")
+    ap.add_argument("--disc", help="PS1: the disc 1 image (.cue or .bin) to read the overlays from (with --config)")
+    ap.add_argument("--config", help="PS1: config/ps1-<region>.cfg (its overlay lines)")
     ap.add_argument("--out")
     a = ap.parse_args(argv[1:])
-    img = load_psp_image(a.psp_boot, int(a.base, 0))
-    psp = psp_functions(a.psp_gen, img)
+    global ADDR
+    ADDR = TARGETS[a.target]
+    img = load_psp_image(a.image, int(a.base, 0)) if a.target == "psp" else load_psx_image(a.image)
+    psp = psp_functions(a.gen, img)
+    if a.disc or a.config:
+        if a.target != "ps1" or not (a.disc and a.config):
+            raise SystemExit("--disc and --config go together and are for --target ps1")
+        exe_names = set(psp)
+        for name, oimg in ps1_overlay_images(a.disc, a.config, img):
+            psp.update(psp_functions(a.gen, oimg, "ov_%s_[0-9]*.cpp" % name, name + ":", exe_names))
     sw = switch_functions(a.nro)
-    print("PSP: %d functions, %d read a string; Switch: %d functions, %d read a string" % (
-        len(psp), sum(1 for f in psp.values() if f["strings"]), len(sw), sum(1 for f in sw.values() if f["strings"])))
+    print("%s: %d functions, %d read a string; Switch: %d functions, %d read a string" % (
+        a.target.upper(), len(psp), sum(1 for f in psp.values() if f["strings"]), len(sw), sum(1 for f in sw.values() if f["strings"])))
     pairs, n0, n1, certain = match(psp, sw)
     # The C++ layer of the Switch plugin (ImGui, threads, dialogs, the `Border*` wrappers) is the Remaster's own code: a PSP function cannot be
     # one of those unless strings or data prove it, so immediates and the call graph only name the plain C functions of the original game.
     named = {k: v for k, v in pairs.items() if sw[v[0]]["named"] and (k in certain or not v[0].startswith("_Z"))}
     print("paired: %d (%d from strings/data/constants, %d from immediates, %d through the call graph); %d with a Switch symbol name" % (
         len(pairs), n0, n1, len(pairs) - n0 - n1, len(named)))
-    lines = ["%s\t0x%08x\t%s\t%s\t%s" % (k, psp[k]["addr"], v[0], "certain" if k in certain else ("inferred" if v[1][0].startswith("call graph") else "likely"), "; ".join(v[1][:3]))
-             for k, v in sorted(named.items())]
+    lines = ["%s0x%08x\t%s\t%s\t%s\t%s" % (psp[k]["ov"] + ":" if psp[k]["ov"] else "", psp[k]["addr"], v[0], "certain" if k in certain else ("inferred" if v[1][0].startswith("call graph") else "likely"),
+                                        k, "; ".join(v[1][:3])) for k, v in sorted(named.items(), key=lambda kv: (psp[kv[0]]["ov"], psp[kv[0]]["addr"]))]
     if a.out:
-        Path(a.out).write_text("psp_function\tpsp_address\tswitch_symbol\tconfidence\tevidence\n" + "\n".join(lines) + "\n")
+        Path(a.out).write_text("address\tswitch_symbol\tconfidence\tfunction\tevidence\n" + "\n".join(lines) + "\n")
     else:
         print("\n".join(lines[:50]))
     return 0

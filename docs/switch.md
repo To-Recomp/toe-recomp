@@ -24,9 +24,13 @@ Seen to work on the three NSPs of the library (retail keys of the player, key ge
 
 See ADR 0002 for what this means for the port.
 
-## Naming PSP functions from the Switch plugin
+## Naming PSP and PS1 functions from the Switch plugin
 
-`tools/match_names.py --psp-boot BOOT.BIN --psp-gen generated/psp-eu --nro Plugins/GameNative.nro --out names.tsv` pairs the functions of the PSP build with symbols of the plugin (needs python3 and `capstone`). Strings are rare in code (the game text is in data files) and the plugin's structures changed (64-bit pointers, the Remaster's C++ layer), so the pairing rests on what survives the change of processor: data tables a function reads, rare constants, small immediates (weighted Jaccard, mutual best), then the call graph. Each row of the table says how sure it is: `certain` (a string or data table that only that function reads on both sides), `likely` (the same distinctive immediates; about nine in ten of the `certain` pairs are found again this way), `inferred` (spread through the call graph, not checked). On the EU build 354 of the ~3,860 named C functions get a PSP counterpart (203 certain, 142 likely, 9 inferred). The table stays on the player's machine; nothing derived from the game is committed.
+`tools/match_names.py --target psp --image BOOT.BIN --gen generated/psp-eu --nro Plugins/GameNative.nro --out names.tsv` pairs the functions of the PSP build with symbols of the plugin; for a PS1 release add the disc so that the overlays are read too: `--target ps1 --image generated/ps1-jp/SLPS_030.50 --gen generated/ps1-jp --disc "<disc 1>.cue" --config config/ps1-jp.cfg ...` (needs python3 and `capstone`). Strings are rare in code (the game text is in data files) and the plugin's structures changed (64-bit pointers, the Remaster's C++ layer), so the pairing rests on what survives the change of processor: data tables a function reads, rare constants, small immediates (weighted Jaccard, mutual best), then the call graph. Each row of the table says how sure it is: `certain` (a string or data table that only that function reads on both sides), `likely` (the same distinctive immediates; about nine in ten of the `certain` pairs are found again this way), `inferred` (spread through the call graph, not checked).
+
+On the library's builds (of ~3,860 named C functions in the plugin): PSP EU 354 (203 certain, 142 likely, 9 inferred); PS1 JP 85 and PS1 US 83 (the PS1 code is older and further from the Remaster's, and most of it is in overlays whose data tables are few). The table stays on the player's machine; nothing derived from the game is committed.
+
+The generators read the table: `psp-gen ... --names names.tsv` and `ps1-gen ... --names names.tsv` write `// name` above each listed function (rows `ADDRESS<TAB>NAME`, `OVERLAY:ADDRESS<TAB>NAME` for a PS1 overlay). Comments only: the generated code is otherwise identical.
 
 ## Not started, and why
 
