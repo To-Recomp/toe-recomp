@@ -47,7 +47,7 @@ Built with `scripts/prepare-ps1.sh <jp|us> <disc1.cue> [build-dir]`, run with `t
 |---|---|---|
 | ps1-jp (disc 1) | Namco logo, full opening FMV, title, New Game, intro cutscene, first field map, random battles with damage numbers, game over back to the title, menu, Save to memory card (`BISLPSP03050.TOE`), Load Game from the title back to the saved field | disc swap, discs 2/3 |
 | ps1-us "Tales of Destiny II" (disc 1) | same path (English), Rocky Hawk battle, Save (`BASLUS-01355.TOD2`, "Save complete"), Load Game resumes on the saved field | disc swap, discs 2/3 |
-| ps1-us disc 2 | boots to the title, Load Game lists the disc 1 save and the game asks "Please insert DISC 1." (it needs data that only disc 1 holds) | anything past that: a save made on disc 2 is needed (disc 2 is reached after hours of play) |
+| ps1-us disc 2 | boots to the title; Load Game on a disc 1 save asks "Please insert DISC 1."; `--swap-disc 14500:<disc 1 .cue>` then runs the game's own check ("Checking disc") and the save resumes on its field | the opposite way (the prompt "Please insert DISC 2" comes late in the story; a save made on disc 2 is needed), disc 3 |
 
 These runs are headless and blind: `tools/play_script.py` prints the `--press` arguments (START, then the confirm button, then a seeded random walk
 that walks into encounters); the same arguments replay the same state, so a menu can be filmed by adding `--press` options and `--shot-every N:PREFIX --shot-from F`.
@@ -62,3 +62,8 @@ No audio was listened to and no window was opened (no SDL here); there is no ref
 With it, `PS1RT_INTERP_RANGE=0xLO-0xHI` runs a range of functions in the interpreter (bisecting a code generator bug by address),
 `PS1RT_FORCE_INTERP=1` runs everything interpreted, and `PS1RT_DIFF_FUNC=0xADDR[,..]` runs each call of the listed functions twice
 (generated code, then interpreter, from the same state) and prints the first diverging store and block registers.
+
+## Changing discs
+
+`toe_ps1 --swap-disc FRAME:IMAGE.cue` opens the lid at FRAME and closes it with IMAGE 180 frames later; `--next-disc IMAGE.cue` (repeatable) lists the discs that F9 puts in, in order, in a window.
+The lid state is modelled as on the console (shell bit while open, then the motor spinning up for about 1.8 s with disc commands failing), because the game's own check waits for it.
