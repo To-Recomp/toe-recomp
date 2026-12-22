@@ -29,4 +29,4 @@ The NSPs are PFS0 containers with a ticket, a certificate and NCAs (base: 5.2 Gi
 
 ## Status
 
-PS1: boots to the first field map (JP and US), see `docs/ps1.md`. PSP: see `docs/psp.md`. Switch Remastered: identification only.
+PS1: boots to the first field map (JP and US), see `docs/ps1.md`. PSP: see `docs/psp.md`. Switch Remastered: identification plus an intake check for a player-supplied decrypted `exefs` (`docs/switch.md`); no front end, runtime or `prepare` step.
