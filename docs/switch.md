@@ -20,9 +20,15 @@ Seen to work on the three NSPs of the library (retail keys of the player, key ge
 
 - Unity (IL2CPP) shell: `exefs/main` is the engine and managed code (`Data/Managed/Metadata/global-metadata.dat`, Unity 2022 format, version 31).
 - The game itself is native: `romfs/Plugins/GameNative.nro`, an AArch64 plugin of 9 MB that keeps its symbols (8,178 defined). About 3,860 are plain C functions with the original game's names (menus, battle, field, events, save data, `gte*` GTE helpers) and the rest is a C++ layer (`Border*`/`internal::*`, a debug UI). It imports only libc/libc++, pthreads and `nn::fs`/`os`/`hid`/`oe`/`account`/`aoc`; nothing graphical or audio. Drawing, sound (CRI ADX2: `.acb`/`.awb`) and movies (`vp9switch/*.pmf.dat`) are done by the Unity side through a small export table (`Ugx*`).
-- Data: `StreamingAssets/Archive/DATA.zarc` (917 MB, custom `ZARC` container, not decoded yet), CRI sound banks named after the PSP ones (`toe_psp_se_bank_*`), and the movies.
+- Data: `StreamingAssets/Archive/DATA.zarc` (917 MB, custom `ZARC` container, read by `tools/zarc.py`, see below), CRI sound banks named after the PSP ones (`toe_psp_se_bank_*`), and the movies.
 
 See ADR 0002 for what this means for the port.
+
+## DATA.zarc
+
+`tools/zarc.py list|extract DATA.zarc ...` reads the archive (python3 only). The format comes from the plugin's own `ZArchive*`/`ZArcFsArchive` code: a 0x28-byte header, a table of 0x18-byte records sorted by a 64-bit path hash (two CRC-32 of the path, polynomials 0x10215681 and 0x56811021), a table of 16-bit stored block sizes, and 64 KiB blocks that are LZMA (`.lzma` header) or stored raw. All 1,183 contents of the base title's archive decode, and their sizes add up to the archive's own table (1,115,040,160 bytes). The archive keeps hashes, not names: `--names FILE` (one path per line) names what it can, otherwise a file is written as `<hash>.bin`. The hash function was checked on the 8 paths found as plain strings in the plugin (for instance `border/tips/tips_list.dat`).
+
+What the contents are, by their first bytes: `TOER` containers (31, including the asset list), `PSMF` movies (17), `PIM!` images, `PMD!` models, RIFF audio (110), `SEEs` sound-effect data (60), and several hundred small tables. These are the formats of the PSP game: the Remaster ships the PSP game's data files.
 
 ## Naming PSP and PS1 functions from the Switch plugin
 

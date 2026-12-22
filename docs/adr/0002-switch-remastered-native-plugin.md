@@ -16,7 +16,7 @@ The decrypted `exefs`/`romfs` of the base title and update 2.1.0 (`docs/switch.m
 
 Option 3 now, option 2 kept open. Nothing is committed that is derived from the title: names and tables stay on the player's machine, read with `tools/switch_inspect.py --symbols`.
 
-Option 2 starts when (a) `DATA.zarc` is understood (its entries and block compression), (b) the callback interface between Unity and the plugin is listed from the plugin's own call sites, and (c) an AArch64 front end is scheduled in `ps2recomp`. Until then the catalog entry stays at "identification".
+Option 2 starts when (a) `DATA.zarc` is understood (done: `tools/zarc.py`, `docs/switch.md`), (b) the callback interface between Unity and the plugin is listed from the plugin's own call sites, and (c) an AArch64 front end is scheduled in `ps2recomp`. Until then the catalog entry stays at "identification".
 
 ## Consequences
 
