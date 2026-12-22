@@ -12,7 +12,8 @@ import random
 
 p = argparse.ArgumentParser()
 p.add_argument("--end", type=int, required=True, help="last frame")
-p.add_argument("--start", type=int, nargs="+", default=[1250, 1450, 1650], help="frames where START is pressed")
+p.add_argument("--start", type=int, nargs="*", default=[1250, 1450, 1650], help="frames where START is pressed (none: --start with no value)")
+p.add_argument("--begin", type=int, help="first frame of the confirm presses (default: 200 frames after the last START)")
 p.add_argument("--confirm", default="cross", help="confirm button (circle on the Japanese PlayStation release, cross elsewhere)")
 p.add_argument("--every", type=int, default=22, help="frames between confirm presses")
 p.add_argument("--walk-from", type=int, default=45000, help="frame where the random walk begins")
@@ -21,7 +22,7 @@ a = p.parse_args()
 
 rnd = random.Random(a.seed)
 out = [f"--press {f}:start:6" for f in a.start if f < a.end]
-f = max(a.start) + 200
+f = a.begin if a.begin is not None else max(a.start, default=0) + 200
 while f < min(a.walk_from, a.end):
     out.append(f"--press {f}:{a.confirm}:4")
     f += a.every
