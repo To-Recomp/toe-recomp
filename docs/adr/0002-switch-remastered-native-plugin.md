@@ -20,7 +20,7 @@ Option 2 has started: (a) `DATA.zarc` is understood (`tools/zarc.py`, `docs/swit
 
 ## Update: option 1 through nxrecomp
 
-`To-Recomp/nxrecomp` turned out to be a whole-title Switch recompiler (kernel, services, NVN) that already runs another Remastered title. Option 1 therefore costs only what is specific to this game: loading the plugin (`nx-gen --nro`, `ldr:ro`), thread suspension for Unity's garbage collector, the services Unity opens offline (`bsd`, `nifm`, `ssl`) and the shader opcodes its shaders use. The first three are done (`docs/switch.md`); the shader translator is the remaining blocker. Option 2 loses its reason (the plugin runs unchanged inside its Unity shell); its `a64-gen` front end in `ps2recomp` is redundant with `nxrecomp`'s decoder and stays only as a study tool.
+`To-Recomp/nxrecomp` turned out to be a whole-title Switch recompiler (kernel, services, NVN) that already runs another Remastered title. Option 1 therefore costs only what is specific to this game, and it was taken: loading the plugin (`nx-gen --nro`, `ldr:ro`), thread suspension for Unity's garbage collector, the services Unity opens offline, C++ exceptions, the `hid` records of SDK 18 and the shader opcodes its shaders use are all done (`docs/switch.md`). The title now runs Unity's engine start-up on Linux and Windows and stops in the render thread's first texture upload. Option 2 lost its reason (the plugin runs unchanged inside its Unity shell); the `a64-gen` front end in `ps2recomp` duplicated `nxrecomp`'s decoder and is being removed (draft PR To-Recomp/ps2recomp#51).
 
 ## Consequences
 
