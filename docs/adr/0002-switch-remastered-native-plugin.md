@@ -1,6 +1,6 @@
 # 0002: Switch Remastered: the native plugin is the game; named functions feed the other ports
 
-Status: accepted (option 3 delivered; option 2 in progress)
+Status: accepted (option 3 delivered; option 1 through nxrecomp in progress, blocked on shaders)
 
 ## Context
 
@@ -17,6 +17,10 @@ The decrypted `exefs`/`romfs` of the base title and update 2.1.0 (`docs/switch.m
 Option 3 now, option 2 kept open. Nothing is committed that is derived from the title: names and tables stay on the player's machine, read with `tools/switch_inspect.py --symbols`.
 
 Option 2 has started: (a) `DATA.zarc` is understood (`tools/zarc.py`, `docs/switch.md`) and (c) the AArch64 front end exists in `ps2recomp` (`a64-gen`, `a64rt`; ps2recomp ADR 0006; the whole 9 MB plugin generates in a second and its recompiled functions agree with Unicorn on every function and instruction tested). Still open: (b) the interface between Unity and the plugin (the plugin fills command buffers and state structures that Unity reads; its entry points are `UgxGameNative_PreInit/Initialize/Update/Terminate`), and a host that provides the plugin's ~195 imports (libc, libc++ strings and streams, pthreads, `nn::fs/os/hid/oe/account/aoc`) and replaces the Unity side (draw, audio, movies, input, save data). Until then the catalog entry stays at "identification".
+
+## Update: option 1 through nxrecomp
+
+`To-Recomp/nxrecomp` turned out to be a whole-title Switch recompiler (kernel, services, NVN) that already runs another Remastered title. Option 1 therefore costs only what is specific to this game: loading the plugin (`nx-gen --nro`, `ldr:ro`), thread suspension for Unity's garbage collector, the services Unity opens offline (`bsd`, `nifm`, `ssl`) and the shader opcodes its shaders use. The first three are done (`docs/switch.md`); the shader translator is the remaining blocker. Option 2 loses its reason (the plugin runs unchanged inside its Unity shell); its `a64-gen` front end in `ps2recomp` is redundant with `nxrecomp`'s decoder and stays only as a study tool.
 
 ## Consequences
 

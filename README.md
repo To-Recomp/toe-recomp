@@ -9,6 +9,7 @@ Status: M0, analysis. PlayStation executables and overlays are loaded from the d
 ## Tools
 
 - `tools/dump_identify.py dumps.toml <file-or-folder>...`: reads the header of a PS1 or PSP disc image or the entry list of an NSP, hashes it and matches it against `dumps.toml`. Read-only. `python3 -m pytest tests`.
+- `scripts/prepare-switch.sh <exefs> <romfs>`: translates the Switch title with `nxrecomp` and builds `toe_switch` (starts Unity; stops at the first shader, see `docs/switch.md`).
 - `tools/switch_inspect.py <exefs folder>`: reads an already extracted and decrypted Switch `exefs` (NSO segments and hashes, `main.npdm` services). Refuses NCA/PFS0 containers.
 
 Not affiliated with or endorsed by Bandai Namco Entertainment, Sony Interactive Entertainment, Nintendo or any game publisher or developer. This project contains no game files; you bring your own copy of the game.

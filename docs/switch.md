@@ -44,6 +44,17 @@ The generators read the table: `psp-gen ... --names names.tsv` and `ps1-gen ... 
 
 What a host has to provide (from the plugin's dynamic symbols): about 100 libc functions (strings, memory, `printf` family, `qsort`, math, `fopen` family, `malloc` family), a small part of libc++ built on the libc++ ABI layout (`std::string` append, assign, insert, destructor, `to_string`, `ostream` and `ostringstream` pieces, `mutex`, `recursive_mutex`, `condition_variable`, `shared_weak_count`), pthreads (create, join, mutex, condition), and 41 `nn::` services (file system including save data and add-on content, `os` ticks and sleep, `hid` controller support, `oe` focus and screenshot switches, `account`, `util` UTF-8/16). The plugin's exports are `UgxGameNative_PreInit`, `_Initialize`, `_Update`, `_Terminate` and a few getters.
 
-## Not started, and why
+## Running the whole title with nxrecomp
 
-No `prepare` step and no host (imports, Unity-side replacement) exist for the Switch; the code generator and the runtime that loads the plugin do. The three questions of the first analysis are answered above (Unity shell around a native AArch64 game plugin; 49 services in `main.npdm`, most of them Unity's; no graphics API on the game side). What is still open is in ADR 0002.
+`scripts/prepare-switch.sh <exefs> <romfs>` translates the title with `nx-gen` of the `nxrecomp` repository (Horizon kernel, services and NVN run-time) and builds `toe_switch`. The plugin is translated as one more module of the program (`nx-gen --nro`, settings in `config/switch.cfg`, `nxrecomp/docs/NRO.md`): Unity loads it through `ldr:ro` at run time, the service maps the translated module at its base and the game's own `nn::ro` code relocates it.
+
+State of a run on Linux (headless and with a window), measured on version 2.1.0's base files:
+
+- reached: SDK start-up (rtld, sdk, subsdk0), all of Unity's service sessions (`sm`, `appletOE`, `fsp-srv`, `hid`, `vi`, `nvdrv`, `bsd`, `nifm`, `ssl`, `time`, `aoc`, ...), the read of `global-metadata.dat`, `ScriptingAssemblies.json` and `catalog.bin` from the romfs, `LoadNro` of `GameNative.nro` (mapped by the service, relocated by the game's own `nn::ro` code; the title carries on afterwards), the NVN device on the host's OpenGL;
+- stops at: `nvnProgramSetShaders`, because the Maxwell shader translator of `nxrecomp` covers only straight-line shaders and a subset of the integer and conversion opcodes (the first Unity shader needs `I2F`, integer arithmetic and branches). Nothing is drawn, no scene is reached, no sound, no input read.
+
+Never run: Windows (the run-time builds and its tests pass with MinGW, the translated title was not built there), any second region.
+
+## Open
+
+The shader translator is the blocker for everything that follows (scene load, `UgxGameNative_Initialize`, audio, input, save data). It belongs to `nxrecomp`, not to this repository. The `a64-gen` route above (plugin only) stays valid for studying the plugin; it was written before `nxrecomp` existed and duplicates its AArch64 decoder.
