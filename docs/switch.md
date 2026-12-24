@@ -48,13 +48,19 @@ From the plugin's dynamic symbols (read with `tools/switch_inspect.py --symbols`
 
 What this took in `nxrecomp` (all merged there): NRO modules and `ldr:ro`, RELR relocations, thread suspension for Unity's garbage collector, `bsd`/`nifm`/`ssl` (offline), C++ exceptions (landing pads from the LSDA tables, `docs/EH.md`; Unity throws managed exceptions as C++ exceptions), the shared-memory records the SDK-18 `hid` library reads, and a general Maxwell shader translator (control flow, integer, fp16, texture forms; `nx-shader` checks dumped shaders offline).
 
-State of a run on version 2.1.0's base files, same result on Linux (clang) and Windows (MSYS2 clang):
+State of a run on version 2.1.0's base files (Linux, clang; the Windows run is in the last paragraph):
 
-- reached: SDK start-up, Unity's engine initialisation with its ~40 worker threads, a first garbage collection, a managed exception thrown and caught, the read of `global-metadata.dat`, `ScriptingAssemblies.json` and `catalog.bin`, `LoadNro` of `GameNative.nro`, the render thread creating textures and translating 13 or more shaders (all valid GLSL), audio buffers consumed;
-- stops at: the render thread's first texture upload, `nvnTextureWriteTexels` with the region `{x 1, w 128}` on a 128-wide texture (OpenGL rejects it; the cause, in Unity's data or in the back end, is not known), after a `NULL` program was bound once (now treated as unbind). Nothing is drawn, no scene is reached, `UgxGameNative_Initialize` is not called, no input is read.
+- reached: SDK start-up, Unity's engine initialisation with its ~40 worker threads, garbage collections, managed exceptions thrown and caught, `LoadNro` of `GameNative.nro`, the reads of the asset bundles (textures, fonts, battle textures), the opening movie `op.pmf.dat`, then the title's background assets; ~60 frames per second of 1920x1080 with 40 to 70 draws per frame; audio buffers consumed;
+- what the render targets hold (`NXRT_NVN_DUMP_RT`, see `nxrecomp/docs/NVN.md`): the title scene (the Eternia landscape, the tree and house sprites, the "Tales of Eternia Remastered" logo texture, the font atlas) is drawn correctly into the scene target; the textures are the game's own (block-linear data de-swizzled by the NVN layer);
+- what is *presented*: real game pictures. The first frames are the CRIWARE and BANDAI NAMCO splashes, then the title scene fading in (the Eternia landscape, graded by the colour-grading LUT; the grading tint is not verified against a real console). The colour-grading pass was white because constant-buffer operands of half-precision shader instructions are f32 (fixed in `nxrecomp`, `docs/NVN.md`), and the picture was upside down until the presenter reversed the rows in the upper-left origin mode too. After a few tens of seconds (or after `--press PLUS`) the presented frame is a uniform red (254,0,0): not understood (a fade or a loading state, or one more translation error). The movies are not decoded (NVDEC/VIC submissions are accepted and produce no picture).
+- not reached: the title menu on screen, the field, input in a scene; `UgxGameNative_Initialize` is not known to have run.
+
+What this needed in `nxrecomp` beyond the list above: `NVNtextureView` is 16 bytes (a 40-byte layout overwrote Unity's copy region next to it, the `{x 1, w 128}` upload), BRX jump tables in shaders (switch statements), `/dev/nvhost-ctrl`, nvdec/vic/nvjpg/msenc channels, `mm:u`, `SetMemoryAttribute` on normal memory, and 3D textures of depth 1 treated as 2D (Unity makes every sampled 2D texture that way and samples it with 2D instructions; a GL `sampler2D` on a 3D texture reads zeros, which had turned every sprite black).
+
+Windows (MSYS2 UCRT64, clang, Ninja): the same prepare script generates and builds `toe_switch.exe`; run headless it reaches the same state as Linux (about 50 frames per second, the BANDAI NAMCO splash presented upright). The MSVC build of the runtime is covered by `nxrecomp`'s CI only.
 
 Never run: a window with sound on Windows, a second region, version 2.0.0 / the update files.
 
 ## Open
 
-Find why the render thread uploads outside its texture (NVN layer of `nxrecomp`: `NXRT_NVN_GL_DEBUG=1`, `NXRT_NVN_SHADER_DUMP=<dir>`, `nx-shader`), then the first scene. The `a64-gen` front end that once lived in the `ps2recomp` repository duplicated the A64 decoder of `nxrecomp` and was removed (draft PR To-Recomp/ps2recomp#51).
+Decode the movies (NVDEC VP9 submissions: picture parameters, bitstream buffer, VIC conversion into the surfaces Unity samples) or find what exactly the title waits for, then the title menu. The `a64-gen` front end that once lived in the `ps2recomp` repository duplicated the A64 decoder of `nxrecomp` and was removed (To-Recomp/ps2recomp#51).
