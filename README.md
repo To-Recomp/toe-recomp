@@ -4,12 +4,12 @@ to-recomp/toe-recomp
 
 Static recompilation of Tales of Eternia (PlayStation 2000, PSP 2005, Switch/PC Remastered 2026). One repository, per-platform targets: R3000A, Allegrex, AArch64. The game is prepared once from your own dump, then runs without it. Known dumps and their status: `dumps.toml`. Per-platform findings and the order of work: `docs/platforms.md` (`docs/ps1.md`, `docs/psp.md`, `docs/switch.md`). Decisions: `docs/adr/`.
 
-Status: PlayStation and PSP are at analysis (`dumps.toml`): the PlayStation executables and overlays are loaded from the disc and their functions discovered (`docs/ps1.md`), no recompiler output yet. Switch Remastered is the furthest: `nxrecomp` translates the whole title, `toe_switch` builds on Linux and on Windows, runs through the title, the agreements, the opening and the first scenes, and Reid walks with the pad and reaches the first battle (`docs/switch.md`). Not reached: fighting, the field menus, saving by hand.
+Status: PlayStation and PSP are at analysis (`dumps.toml`): the PlayStation executables and overlays are loaded from the disc and their functions discovered (`docs/ps1.md`), no recompiler output yet. Switch Remastered is the furthest: `nxrecomp` translates the whole title, `toe_switch` builds on Linux and on Windows, runs through the title, the agreements, the opening and the first scenes; in the first forest Reid fights, casts a Skill, and the game saves and loads (`docs/switch.md`). Not tried: a real controller, a window on Windows, anything past the first forest.
 
 ## Tools
 
 - `tools/dump_identify.py dumps.toml <file-or-folder>...`: reads the header of a PS1 or PSP disc image or the entry list of an NSP, hashes it and matches it against `dumps.toml`. Read-only. `python3 -m pytest tests`.
-- `scripts/prepare-switch.sh <exefs> <romfs>`: translates the Switch title with `nxrecomp` and builds `toe_switch` (starts Unity; stops at the first shader, see `docs/switch.md`).
+- `scripts/prepare-switch.sh <exefs> <romfs>`: translates the Switch title with `nxrecomp` and builds `toe_switch` (how to play: `docs/switch.md`).
 - `tools/switch_inspect.py <exefs folder>`: reads an already extracted and decrypted Switch `exefs` (NSO segments and hashes, `main.npdm` services). Refuses NCA/PFS0 containers.
 
 Not affiliated with or endorsed by Bandai Namco Entertainment, Sony Interactive Entertainment, Nintendo or any game publisher or developer. This project contains no game files; you bring your own copy of the game.

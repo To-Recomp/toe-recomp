@@ -62,6 +62,22 @@ Windows (MSYS2 UCRT64, clang, Ninja, NVIDIA GTX 980): the same prepare script ge
 
 Never run: a window with sound on either OS, a real pad (only the `--press`/`--stick` injection), a second region, version 2.0.0 / the update files.
 
+## Menus, saving and Skills
+
+Checked with injected pad input on Linux and Windows unless said otherwise:
+
+- field menu (`X`): Skills, Strategy, Equipment, Customize (Help, Boost Function) and System open (mostly on Windows);
+- saving by hand (System, Save) and loading the slot work, and a save made on Windows loads on Linux. The list shows the PC's local date and time; slots written by an `nxrecomp` older than its pull requests 24 and 25 keep their 1970 or UTC date until overwritten;
+- Skills: Reid's first Skills are listed in purple while Semi-auto cannot use them; after more fights in *Auto* mode (strategy left to the game) Sonic Blade turned green-yellow with its TP cost. Assigned to `B` in Semi-auto mode, it is cast in battle on both systems (the banner shows, TP drops).
+
+## Playing
+
+Install SDL2 (development files) before building, or the program has no window, sound or controller: CMake warns when it is missing. Then:
+
+    <build-dir>/game/toe_switch <exefs> --romfs <romfs> --save <save folder>
+
+On Linux a window and the game's sound were checked (on a virtual audio output); a real controller, and a window on Windows, were not. Always give `--save`: it is where your saves live. `F11` toggles full screen. A game controller is used by position (the right face button is Switch `A`); without one the keyboard is: arrows = d-pad, `WASD` = left stick, `K` `J` `I` `U` = `A` `B` `X` `Y`, `Q` `E` = `L` `R`, `Enter` = `+`, `Backspace` = `-`. In the field: `A` act, `B` run, `X` menu. In battle: `A` attack, `B` Skill, `Y` guard, `X` battle menu, `R` change target.
+
 ## Open
 
-Play further: fighting, field menus, saving; the other movies (`25.pmf.dat` and the rest were not played); real-time pacing and sound of the movies; frames shown through `show_existing_frame` (never seen in the opening movie). The `a64-gen` front end that once lived in the `ps2recomp` repository duplicated the A64 decoder of `nxrecomp` and was removed (To-Recomp/ps2recomp#51).
+Play further: the story after the first forest, other party members, spells and other Skills, the world map and towns; the other movies (`25.pmf.dat` and the rest were not played); real-time pacing and sound of the movies; frames shown through `show_existing_frame` (never seen in the opening movie). The `a64-gen` front end that once lived in the `ps2recomp` repository duplicated the A64 decoder of `nxrecomp` and was removed (To-Recomp/ps2recomp#51).
