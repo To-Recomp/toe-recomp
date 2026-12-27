@@ -56,7 +56,7 @@ that walks into encounters); the same arguments replay the same state, so a menu
 Menu route to Save (both releases): triangle, down, right x4 (the last tab), confirm; then confirm on slot 1.
 
 The confirm button is circle on the Japanese release and cross on the US one (the game's own convention).
-No audio was listened to and no window was opened (no SDL here); there is no reference emulator in this workspace to compare frames or timings with.
+Both releases open a real window with sound on Linux (Wayland; audio recorded from a virtual output, not listened to), and on Windows (MSYS2 UCRT64, clang, Ninja) `prepare-ps1.sh` builds and the opening plays without a window. A window on Windows and a controller are untried; there is no reference emulator in this workspace to compare frames or timings with.
 
 ## Debugging generated code
 

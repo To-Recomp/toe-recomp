@@ -4,7 +4,7 @@ to-recomp/toe-recomp
 
 Static recompilation of Tales of Eternia (PlayStation 2000, PSP 2005, Switch/PC Remastered 2026). One repository, per-platform targets: R3000A, Allegrex, AArch64. The game is prepared once from your own dump, then runs without it. Known dumps and their status: `dumps.toml`. Per-platform findings and the order of work: `docs/platforms.md` (`docs/ps1.md`, `docs/psp.md`, `docs/switch.md`). Decisions: `docs/adr/`.
 
-Status: PlayStation and PSP are at analysis (`dumps.toml`): the PlayStation executables and overlays are loaded from the disc and their functions discovered (`docs/ps1.md`), no recompiler output yet. Switch Remastered is the furthest: `nxrecomp` translates the whole title, `toe_switch` builds on Linux and on Windows, runs through the title, the agreements, the opening and the first scenes; in the first forest Reid fights, casts a Skill, and the game saves and loads (`docs/switch.md`). Not tried: a real controller, a window on Windows, anything past the first forest.
+Status: PlayStation (`ps1-jp`, `ps1-us`) and PSP build and run through the opening, battles and saving in headless Linux runs (`docs/ps1.md`, `docs/psp.md`); they open a window with sound on Linux and play their openings on Windows. Switch Remastered: `nxrecomp` translates the whole title, `toe_switch` builds on Linux and on Windows, runs through the title, the agreements, the opening and the first scenes; in the first forest Reid fights, casts a Skill, and the game saves and loads (`docs/switch.md`). Not tried: a real controller, a window on Windows, anything past the first forest.
 
 ## Tools
 
